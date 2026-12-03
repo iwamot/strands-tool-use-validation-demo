@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pip-licenses==5.5.5"]
+dev = ["pip-licenses==6.0.0"]
 
 [tool.uv]
 package = false
