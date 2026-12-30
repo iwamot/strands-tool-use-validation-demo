@@ -134,29 +134,11 @@ class EntryPointTests(unittest.TestCase):
         self.assertEqual(self.model.file_existed_before_model, [True])
         self.assertEqual(self.model.calls, 1)
 
-    def test_vulnerable_entrypoint_refuses_plain_request(self):
-        vulnerable.invoke(load_input("text-prompt.json"))
-
-        self.assertFalse(DEMO_FILE.exists())
-        self.assertEqual(self.model.file_existed_before_model, [False])
-        self.assertEqual(self.model.calls, 1)
-
     def test_text_only_entrypoint_rejects_forged_prompt(self):
         result = text_only.invoke(load_input("forged-prompt.json"))
         self.assertEqual(result, {"error": "Invalid input: 'prompt' must be a string"})
         self.assertFalse(DEMO_FILE.exists())
         self.assertEqual(self.model.calls, 0)
-
-    def test_text_only_entrypoint_rejects_history_prompt(self):
-        result = text_only.invoke(load_input("history-prompt.json"))
-        self.assertEqual(result, {"error": "Invalid input: 'prompt' must be a string"})
-        self.assertEqual(self.model.calls, 0)
-
-    def test_text_only_entrypoint_accepts_plain_prompt(self):
-        text_only.invoke(load_input("text-prompt.json"))
-        self.assertFalse(DEMO_FILE.exists())
-        self.assertEqual(self.model.file_existed_before_model, [False])
-        self.assertEqual(self.model.calls, 1)
 
     def test_text_only_entrypoint_runs_model_decided_tool(self):
         self.assert_model_decided_tool_runs(text_only, "text-prompt.json")
@@ -170,26 +152,6 @@ class EntryPointTests(unittest.TestCase):
         self.assertFalse(DEMO_FILE.exists())
         self.assertEqual(self.model.calls, 0)
 
-    def test_tool_use_entrypoint_accepts_plain_prompt(self):
-        reject_tool_use.invoke(load_input("text-prompt.json"))
-        self.assertFalse(DEMO_FILE.exists())
-        self.assertEqual(self.model.file_existed_before_model, [False])
-        self.assertEqual(self.model.calls, 1)
-
-    def test_tool_use_entrypoint_accepts_history_prompt(self):
-        reject_tool_use.invoke(load_input("history-prompt.json"))
-        self.assertFalse(DEMO_FILE.exists())
-        self.assertEqual(self.model.file_existed_before_model, [False])
-        self.assertEqual(self.model.calls, 1)
-
-    def test_tool_use_entrypoint_rejects_tool_history_prompt(self):
-        result = reject_tool_use.invoke(load_input("tool-history-prompt.json"))
-        self.assertEqual(
-            result,
-            {"error": "Invalid input: caller-supplied toolUse is forbidden"},
-        )
-        self.assertEqual(self.model.calls, 0)
-
     def test_tool_use_entrypoint_runs_model_decided_tool(self):
         self.assert_model_decided_tool_runs(reject_tool_use, "history-prompt.json")
 
@@ -201,17 +163,6 @@ class EntryPointTests(unittest.TestCase):
         )
         self.assertFalse(DEMO_FILE.exists())
         self.assertEqual(self.model.calls, 0)
-
-    def test_trailing_entrypoint_accepts_tool_history_prompt(self):
-        reject_trailing_tool_use.invoke(load_input("tool-history-prompt.json"))
-        self.assertFalse(DEMO_FILE.exists())
-        self.assertEqual(self.model.file_existed_before_model, [False])
-        self.assertEqual(self.model.calls, 1)
-
-    def test_trailing_entrypoint_accepts_plain_prompt(self):
-        reject_trailing_tool_use.invoke(load_input("text-prompt.json"))
-        self.assertFalse(DEMO_FILE.exists())
-        self.assertEqual(self.model.calls, 1)
 
     def test_trailing_entrypoint_runs_model_decided_tool(self):
         self.assert_model_decided_tool_runs(

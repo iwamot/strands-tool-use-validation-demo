@@ -23,7 +23,7 @@ Run before committing. The tests make no Bedrock calls.
 
     ./validate.sh
 
-The tests that go through the Strands event loop replace the Bedrock model with a deterministic fake. The order of tool execution and model calls is what this demo shows, and only the real event loop can confirm it, so these tests keep the fake. Test the detectors directly as pure functions.
+The tests go through the Strands event loop and replace the Bedrock model with a deterministic fake. The order of tool execution and model calls is what this demo shows, and only the real event loop can confirm it, so the tests keep the fake.
 
 To run the tests on another supported Python version:
 
