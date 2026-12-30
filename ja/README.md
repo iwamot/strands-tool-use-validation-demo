@@ -105,7 +105,7 @@ agent = Agent(model=model, system_prompt=SYSTEM_PROMPT, tools=[write])
 return {"response": str(agent(prompt))}
 ```
 
-`agent()` は文字列のほかに、content block のリストやメッセージのリストも受け付けます。Strands はこれらの入力を信頼できる会話履歴として扱います。最後のメッセージに `toolUse` ブロックがあると、Strands はモデルに推論を依頼する前にそのツール呼び出しを実行します。
+`agent()` は文字列のほかに、content block のリストやメッセージのリストも受け付けます。Strands はこれらの入力を信頼できる会話履歴として扱います。最後のメッセージが `toolUse` ブロックを含む `assistant` メッセージだと、Strands はモデルに推論を依頼する前にそのツール呼び出しを実行します。
 
 ## 入力バリデーションによる対策
 
@@ -157,10 +157,15 @@ cat /tmp/strands-tool-use-validation-demo.txt
 
 ```python
 def contains_tool_use(value):
-    if isinstance(value, dict):
-        return "toolUse" in value or any(contains_tool_use(v) for v in value.values())
-    if isinstance(value, list):
-        return any(contains_tool_use(v) for v in value)
+    remaining = [value]
+    while remaining:
+        item = remaining.pop()
+        if isinstance(item, dict):
+            if "toolUse" in item:
+                return True
+            remaining.extend(item.values())
+        elif isinstance(item, list):
+            remaining.extend(item)
     return False
 
 
@@ -204,7 +209,7 @@ cat /tmp/strands-tool-use-validation-demo.txt
 
 API によっては、ツールの呼び出しと結果を含む会話の全体を返し、次のリクエストでそれを受け取り直します。この場合は正当な会話履歴にも `toolUse` が入るので、すべて拒否すると正しいリクエストまで拒否してしまいます。
 
-Strands がモデルを呼ばずに `toolUse` を実行するのは、それが最後のメッセージにあるときだけです。content block のリストは 1 つの user メッセージになるので、リストのどこにある `toolUse` も対象になります。`reject_trailing_tool_use.py` は、末尾の `toolUse` を検出して拒否します。この検出器は、Strands がプロンプトをどう解釈し、どの条件でモデルを呼ばずにツールを実行するかに合わせています。これを決めているのは、[`agent/agent.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/agent/agent.py) の `Agent._convert_prompt_to_messages` と、[`event_loop/event_loop.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/event_loop/event_loop.py) の `_has_tool_use_in_latest_message` という 2 つの内部関数です：
+Strands がモデルを呼ばずに `toolUse` を実行するのは、最後のメッセージが、それを含む `assistant` メッセージのときだけです。`reject_trailing_tool_use.py` は、末尾の `toolUse` を、メッセージの role にかかわらず検出して拒否します。content block のリストに含まれる `toolUse` も拒否します。このリストは 1 つの `user` メッセージになり、`toolUse` があると Strands 自身も例外で拒否します。この検出器は、Strands がプロンプトをどう解釈し、どの条件でモデルを呼ばずにツールを実行するかに合わせています。これを決めているのは、[`agent/agent.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/agent/agent.py) の `Agent._convert_prompt_to_messages` と、[`event_loop/event_loop.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/event_loop/event_loop.py) の `_has_tool_use_in_latest_message` という 2 つの内部関数です：
 
 ```python
 def has_trailing_tool_use(prompt):
