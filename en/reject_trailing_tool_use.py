@@ -22,7 +22,9 @@ SYSTEM_PROMPT = (
 
 
 def _has_tool_use_block(blocks):
-    return any("toolUse" in block for block in blocks)
+    return isinstance(blocks, list) and any(
+        isinstance(block, dict) and "toolUse" in block for block in blocks
+    )
 
 
 def has_trailing_tool_use(prompt):

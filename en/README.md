@@ -105,7 +105,7 @@ agent = Agent(model=model, system_prompt=SYSTEM_PROMPT, tools=[write])
 return {"response": str(agent(prompt))}
 ```
 
-Besides a string, `agent()` accepts a list of content blocks or a list of messages. Strands treats these inputs as trusted conversation history. If the last message contains a `toolUse` block, Strands executes the tool call before requesting inference from the model.
+Besides a string, `agent()` accepts a list of content blocks or a list of messages. Strands treats these inputs as trusted conversation history. If the last message is an `assistant` message that contains a `toolUse` block, Strands executes the tool call before requesting inference from the model.
 
 ## Mitigating the vulnerability with input validation
 
@@ -157,10 +157,15 @@ If you change the filename in the curl command above to `inputs/text-prompt.json
 
 ```python
 def contains_tool_use(value):
-    if isinstance(value, dict):
-        return "toolUse" in value or any(contains_tool_use(v) for v in value.values())
-    if isinstance(value, list):
-        return any(contains_tool_use(v) for v in value)
+    remaining = [value]
+    while remaining:
+        item = remaining.pop()
+        if isinstance(item, dict):
+            if "toolUse" in item:
+                return True
+            remaining.extend(item.values())
+        elif isinstance(item, list):
+            remaining.extend(item)
     return False
 
 
@@ -204,7 +209,7 @@ If you change the filename in the curl command above to `inputs/history-prompt.j
 
 Some APIs return the full conversation, including tool calls and results, and receive it back on the next request. A legitimate history then contains `toolUse`, so rejecting all of it would also reject valid requests.
 
-Strands runs a `toolUse` without calling the model only when it is in the last message. A list of content blocks becomes a single user message, so a `toolUse` anywhere in that list counts. `reject_trailing_tool_use.py` detects and rejects a trailing `toolUse`. The detector follows how Strands reads the prompt and when it runs a tool without calling the model, which are decided by two internal functions: `Agent._convert_prompt_to_messages` in [`agent/agent.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/agent/agent.py) and `_has_tool_use_in_latest_message` in [`event_loop/event_loop.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/event_loop/event_loop.py):
+Strands runs a `toolUse` without calling the model only when the last message is an `assistant` message that contains it. `reject_trailing_tool_use.py` detects and rejects a trailing `toolUse`, whatever the role of the message. It also rejects a `toolUse` in a list of content blocks, which becomes a single `user` message and which Strands itself refuses with an exception. The detector follows how Strands reads the prompt and when it runs a tool without calling the model, which are decided by two internal functions: `Agent._convert_prompt_to_messages` in [`agent/agent.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/agent/agent.py) and `_has_tool_use_in_latest_message` in [`event_loop/event_loop.py`](https://github.com/strands-agents/harness-sdk/blob/main/strands-py/src/strands/event_loop/event_loop.py):
 
 ```python
 def has_trailing_tool_use(prompt):

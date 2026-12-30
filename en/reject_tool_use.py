@@ -21,10 +21,15 @@ SYSTEM_PROMPT = (
 
 
 def contains_tool_use(value):
-    if isinstance(value, dict):
-        return "toolUse" in value or any(contains_tool_use(v) for v in value.values())
-    if isinstance(value, list):
-        return any(contains_tool_use(v) for v in value)
+    remaining = [value]
+    while remaining:
+        item = remaining.pop()
+        if isinstance(item, dict):
+            if "toolUse" in item:
+                return True
+            remaining.extend(item.values())
+        elif isinstance(item, list):
+            remaining.extend(item)
     return False
 
 
